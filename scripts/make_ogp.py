@@ -86,6 +86,10 @@ def main():
         t = d["total"]
         card("food-" + d["slug"], ["カロリー", "たんぱく質", "食物繊維", "食塩"], d["short"] + "の", "カロリーと栄養。",
              f"約{t['kcal']:.0f}kcal・たんぱく質{t['protein']}g・食物繊維{t['fiber']}g・食塩{t['salt']}g", "日本食品標準成分表（八訂）増補2023年で、具材ごとに計算。", f"exbridge.jp/health/food/{d['slug']}/"); n += 1
+    # 女性の年齢で見る（2026-11-08）。数字は build_site.py と同じデータから
+    a = json.loads((DATA / "alt.json").read_text(encoding="utf-8"))["national"]; f = json.loads((DATA / "fukui.json").read_text(encoding="utf-8"))["national"]
+    card("josei-nenrei", ["40代", "50代", "60代", "70代"], "閉経後に太るのは本当？", "女性の腹囲と肝臓の数値を年齢別に。",
+         f"ALT 30超えの女性 40〜44歳 {pct(a['age_f'][0])} → 55〜59歳 {pct(max(a['age_f']))}", f"腹囲が基準超えの女性 {pct(f['age_f'][0])} → {pct(max(f['age_f']))}（2023年度の特定健診）", "exbridge.jp/health/josei-nenrei/"); n += 1
     print("作成", n, "枚 →", OUT)
 
 

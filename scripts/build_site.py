@@ -230,6 +230,8 @@ def page_index(ix, kenshin, food):
             h += (f'<a class="tp" href="{BASE}{t["slug"]}/"><b>{e(t["name"])}</b><span class="v">{pct(t["all"])}</span>'
                   f'<small>全国（{e(t["year"])}・40〜74歳）　男 {pct(t["m"])}・女 {pct(t["f"])}<br>高い県：{e("・".join(t["top"]))}</small></a>')
         h += '</div></section>'
+    h += (f'<section><h2>女性の年齢で見る</h2><div class="grid"><a class="tp" href="{BASE}{JOSEI_SLUG}/"><b>閉経後に太るのは本当？ 女性の腹囲・肝臓の数値を年齢別に</b>'
+          '<small>肝臓の数値ALT・腹囲・BMI・HbA1c・20歳からの体重増加を、女性の5歳刻みの年齢で並べ、男性の動きと比べます。</small></a></div></section>')
     t = kenshin['totals']['kokuho']['2024']
     h += (f'<section><h2>健診のあと</h2><div class="grid"><a class="tp" href="{BASE}kenshin/"><b>健診のあとの保健指導（市町村・会社の健康保険ごと）</b><span class="v">{pct(kr(t, 1))}</span>'
           '<small>市町村国保で、保健指導の対象になった人のうち指導を終えた人（2024年度）。1,700を超える市町村と、会社の健康保険組合ごとに、2018年度からの推移を見られます。</small></a></div></section>')
@@ -285,6 +287,8 @@ def page_topic(d, ix):
     h += '<section><h2>男女と年齢で見る</h2><div class="leg"><span><i style="background:#43a047"></i>男性</span><span><i style="background:#ef6c00"></i>女性</span></div>'
     for i, a in enumerate(d['ages']):
         h += bar('男 ' + a, n['age_m'][i], mx) + bar('女 ' + a, n['age_f'][i], mx, 'f')
+    if slug in JOSEI_TOPICS:
+        h += f'<p><a href="{BASE}{JOSEI_SLUG}/#ref=health-{slug}">女性の年齢で見る（閉経後に太るのは本当？ 腹囲・肝臓の数値・BMI・HbA1c）</a></p>'
     h += src(d['source']['title'], d['source']['url'], '性・年齢階級別分布') + '</section>'
     h += '<section id="prefs"><h2>都道府県で見る</h2><p class="note">割合の高い順。年齢の構成の違い（高齢の人が多い県など）は調整していません。比べるときは、上の年齢別の差も合わせて見てください。</p>'
     for p in prefs:
@@ -313,6 +317,77 @@ def page_topic(d, ix):
     h += '<section class="faq"><h2>よくある質問</h2>' + ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in faq) + '</section>'
     h += WARN + ABOUT + foot()
     write(slug, h)
+
+
+# ---------------------------------------------------------------- 女性の年齢で見る（2026-11-08）
+# ユーザー「こういうのに的確にこたえる健康トラッカーできないか」（肝臓専門医の「女性は40代から内臓脂肪と肝臓脂肪が増える」というポストに対して）。
+# 話題ページの要点は男女合計なので、女性の年齢の山（ALT は 55〜59歳）が見えなかった。女性の年齢別を1枚に集め、男性の動きと並べる。
+# 題名は Keyword Planner の実測（閉経 後 太る 590・閉経 太る 390・更年期 脂肪肝 140＋90・いずれも競合低）。
+# しないこと：閉経やホルモンが原因と言わない（データは年齢の区切りで、閉経の有無の項目はない）。
+JOSEI_SLUG = 'josei-nenrei'
+JOSEI_TOPICS = ['alt', 'fukui', 'bmi', 'hba1c', 'taiju-zoka']
+KONENKI_TRACKER = 'https://xb4g.com/giin/tracker/konenki-josei-kenko'
+KONENKI_HRT = 'https://xb4g.com/giin/tracker/konenki-josei-kenko/122114889X00320260414_021'
+
+
+def josei_facts():
+    out = []
+    for slug in JOSEI_TOPICS:
+        d = json.loads((DATA / f'{slug}.json').read_text(encoding='utf-8'))
+        n = d['national']; ages = d['ages']; f = n['age_f']; m = n['age_m']
+        fi = max(range(len(f)), key=lambda i: f[i] if f[i] is not None else -1)
+        mi = max(range(len(m)), key=lambda i: m[i] if m[i] is not None else -1)
+        out.append({'slug': slug, 'd': d, 'ages': ages, 'f': f, 'm': m, 'f0': f[0], 'fpeak': f[fi], 'fpeak_age': ages[fi],
+                    'm0': m[0], 'mpeak_age': ages[mi], 'mlast': m[-1], 'ratio': (f[fi] / f[0]) if f[0] else None})
+    return out
+
+
+def page_josei(ix):
+    F = josei_facts(); A = {x['slug']: x for x in F}
+    alt, fk = A['alt'], A['fukui']
+    title = '閉経後に太るのは本当？｜女性の腹囲・肝臓の数値を年齢別に'
+    desc = (f'特定健診（2023年度）のデータで、肝臓の数値ALTが30を超える女性は40〜44歳の{pct(alt["f0"])}から{alt["fpeak_age"]}の{pct(alt["fpeak"])}へ、'
+            f'腹囲がメタボの基準を超える女性は{pct(fk["f0"])}から{fk["fpeak_age"]}の{pct(fk["fpeak"])}へ増えます。男性は年齢とともに下がる数値もあり、女性とは動きが違います。')
+    faq = [('閉経後に太るのは本当ですか？', f'特定健診を受けた女性の年齢別の割合では、腹囲がメタボの基準（90cm）を超える人が40〜44歳の{pct(fk["f0"])}から{fk["fpeak_age"]}の{pct(fk["fpeak"])}へ、'
+            f'肝臓の数値ALTが30を超える人が{pct(alt["f0"])}から{alt["fpeak_age"]}の{pct(alt["fpeak"])}へ増えています。ただしこのデータは年齢の区切りで、閉経したかどうかの項目はありません。'),
+           ('更年期に脂肪肝が増えるのですか？', f'脂肪肝の目安になるALT 30超えの女性は、40代前半の{pct(alt["f0"])}から50代後半の{pct(alt["fpeak"])}まで、約{alt["ratio"]:.1f}倍になります。男性は40代前半が最も高く（{pct(alt["m0"])}）、年齢とともに下がります。'
+            '理由（女性ホルモンなど）はこのデータからは言えないので、気になる方はかかりつけ医に相談してください。'),
+           ('男性と女性で、年齢による変わり方は違いますか？', f'違います。ALT 30超えは、男性は{alt["mpeak_age"]}が最も高く、女性は{alt["fpeak_age"]}が最も高くなっています。腹囲の基準超えは男女とも年齢とともに増えますが、女性は40代前半の{pct(fk["f0"])}から{fk["fpeak_age"]}の{pct(fk["fpeak"])}まで増えます。'),
+           ('国会では更年期の健康はどう議論されていますか？', '2026年4月14日の参議院内閣委員会で、厚生労働副大臣が、更年期障害の症状をやわらげるホルモン補充療法（HRT）は有効な治療の手段だと答弁しています。更年期と女性の健康についての質疑は Kurage 国会トラッカーにまとめています。')]
+    h = head(title, desc, JOSEI_SLUG + '/', og_url(JOSEI_SLUG), {'crumbs': ld_crumbs([('女性の年齢で見る', JOSEI_SLUG + '/')]), 'more': [
+        {'@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in faq]},
+        {'@type': 'Dataset', 'name': title, 'description': desc, 'url': BASE + JOSEI_SLUG + '/', 'inLanguage': 'ja', 'dateModified': TODAY, 'temporalCoverage': '2023',
+         'spatialCoverage': {'@type': 'Place', 'name': '日本'}, 'variableMeasured': [x['d']['name'] for x in F], 'creator': {'@id': 'https://exbridge.jp/#org'}, 'isBasedOn': [NDB_URL]}]}, 'health-josei')
+    h += crumbs([('女性の年齢で見る', JOSEI_SLUG + '/')])
+    h += (f'<section class="hero"><p class="kick">女性の年齢で見る</p><h1>閉経後に太るのは本当？ 女性の腹囲・肝臓の数値を年齢別に</h1>'
+          f'<div class="kv"><div><b>{pct(alt["f0"])} → {pct(alt["fpeak"])}</b><span>ALT 30超えの女性（40〜44歳 → {e(alt["fpeak_age"])}）</span></div>'
+          f'<div><b>{pct(fk["f0"])} → {pct(fk["fpeak"])}</b><span>腹囲が基準超えの女性（40〜44歳 → {e(fk["fpeak_age"])}）</span></div></div>'
+          f'<p class="lead" style="margin-top:10px">2023年度の特定健診（40〜74歳）の全国のデータです。</p></section>')
+    h += share(f'【{SITE}】閉経後に太るのは本当？ 肝臓の数値ALTが30を超える女性は40〜44歳{pct(alt["f0"])}→{alt["fpeak_age"]}{pct(alt["fpeak"])}。腹囲・BMI・HbA1cも女性の年齢別に', JOSEI_SLUG + '/')
+    lines = []
+    for x in F:
+        nm = x['d']['name']
+        lines.append(f'{nm}は、女性では40〜44歳の{pct(x["f0"])}から{x["fpeak_age"]}の{pct(x["fpeak"])}が最も高く')
+    h += ('<section style="margin-top:16px"><h2>要点</h2><p class="about" style="font-size:15px;color:var(--ink)">'
+          f'2023年度の特定健診（40〜74歳）で、肝臓の数値ALTが30を超える女性は40〜44歳の{pct(alt["f0"])}から{alt["fpeak_age"]}の{pct(alt["fpeak"])}まで、約{alt["ratio"]:.1f}倍に増えます。'
+          f'男性は40〜44歳が最も高く（{pct(alt["m0"])}）、年齢とともに下がって70〜74歳では{pct(alt["mlast"])}です。女性だけが40代後半から50代にかけて増えています。'
+          f'腹囲がメタボの基準（女性90cm）を超える女性も、40〜44歳の{pct(fk["f0"])}から{fk["fpeak_age"]}の{pct(fk["fpeak"])}まで増えます。'
+          '出典は厚生労働省のNDBオープンデータです。このデータは年齢の区切りで、閉経の有無の項目はありません。</p></section>')
+    for x in F:
+        d = x['d']; mx = max([v for v in x['f'] + x['m'] if v is not None] or [0])
+        h += (f'<section><h2>{e(d["name"])}</h2><p class="note">女性は{e(x["fpeak_age"])}が最も高く（{pct(x["fpeak"])}）、40〜44歳（{pct(x["f0"])}）の'
+              + (f'約{x["ratio"]:.1f}倍' if x['ratio'] else '—') + f'。男性は{e(x["mpeak_age"])}が最も高い。</p>'
+              '<div class="leg"><span><i style="background:#ef6c00"></i>女性</span><span><i style="background:#43a047"></i>男性</span></div>')
+        for i, a in enumerate(x['ages']):
+            h += bar('女 ' + a, x['f'][i], mx, 'f') + bar('男 ' + a, x['m'][i], mx)
+        h += f'<p><a href="{BASE}{x["slug"]}/#ref=health-josei">{e(d["short"])}を都道府県・地域ごとに見る</a></p>'
+        h += src(d['source']['title'], d['source']['url'], '性・年齢階級別分布') + '</section>'
+    h += (f'<section><h2>国会では</h2><div class="grid"><a class="tp" href="{KONENKI_HRT}#ref=health-josei"><b>厚生労働副大臣「ホルモン補充療法は有効な治療の手段」</b>'
+          '<small>2026年4月14日・参議院内閣委員会。更年期障害の受診とホルモン補充療法（HRT）の普及についての質疑への答弁（Kurage 国会トラッカー）</small></a>'
+          f'<a class="tp" href="{KONENKI_TRACKER}#ref=health-josei"><b>更年期と女性の健康</b><small>更年期の症状と働き方、女性の健康の司令塔を、国会でだれが問い、政府がどう答えてきたか</small></a></div></section>')
+    h += '<section class="faq"><h2>よくある質問</h2>' + ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in faq) + '</section>'
+    h += WARN + ABOUT + foot()
+    write(JOSEI_SLUG, h)
 
 
 KWARN = ('<div class="warn">受診率＝特定健診の受診者÷対象者、保健指導の実施率＝特定保健指導を終えた人÷保健指導の対象者です。'
@@ -488,13 +563,14 @@ def llms(ix, kenshin, food):
     L = [f'# {SITE}', '', '> 特定健診を受けた40〜74歳の食べ方・睡眠・運動と、ALT（肝臓）・腹囲・BMI・HbA1cの割合を、全国・47都道府県・335の二次医療圏・性別と5歳刻みの年齢ごとに並べる。'
          '健診のあとの特定保健指導の実施率を、市町村の国民健康保険と健康保険組合などの保険者ごとに2018〜2024年度で並べる。身近な料理1人前の栄養を日本食品標準成分表で計算する。株式会社エクスブリッジ。', '',
          '## 何に答えるか', '- 「脂肪肝の目安（ALT 30超え）の人はどれくらい？都道府県で違う？」', '- 「睡眠不足・早食い・朝食抜き・夜遅い夕食・間食の人の割合は？」',
-         '- 「自分の市町村の国保の特定健診の受診率・特定保健指導の実施率は？」', '- 「おでん・ミルフィーユ鍋などのカロリーと栄養は？」', '',
+         '- 「自分の市町村の国保の特定健診の受診率・特定保健指導の実施率は？」', '- 「おでん・ミルフィーユ鍋などのカロリーと栄養は？」', '- 「閉経後・更年期に太る、脂肪肝が増えるのは本当？（女性の年齢別の数字）」', '',
          '## 混同しやすい点', '- 割合は特定健診を受けた人（40〜74歳）の中の割合で、全人口の割合ではない。年齢構成の違いは調整していない。',
          '- 地域の差は相関で、原因は示さない。医療の助言・診断ではない。ALT 30 は受診の目安で、脂肪肝の診断基準ではない。',
          '- 市町村国保と健康保険組合は対象者が違うので、種類をまたいで比べない。', '- 料理の栄養は当社が置いた具材と量の前提による計算で、市販品の表示とは違う。', '',
          '## ページ', f'- 入口: {BASE}']
     for t in ix['topics']:
         L.append(f'- {t["name"]}（全国 {pct(t["all"])}）: {BASE}{t["slug"]}/')
+    L.append(f'- 女性の年齢で見る（閉経後に太るのは本当？ 腹囲・ALT・BMI・HbA1c・20歳からの体重増加を女性の年齢別に。ALT 30超えの女性は40〜44歳から55〜59歳で約2倍）: {BASE}{JOSEI_SLUG}/')
     L += [f'- 特定健診・特定保健指導の実施率（保険者 {sum(1 for x in kenshin["insurers"] if "2024" in x["years"]):,}）: {BASE}kenshin/ ・保険者ごと {BASE}kenshin/<保険者番号8桁>/']
     for d in food['dishes']:
         L.append(f'- {d["name"]}（約{d["total"]["kcal"]:.0f}kcal）: {BASE}food/{d["slug"]}/')
@@ -515,6 +591,7 @@ def main():
         page_topic(json.loads((DATA / f'{t["slug"]}.json').read_text(encoding='utf-8')), ix)
     page_kenshin(kenshin)
     page_food(food, ix)
+    page_josei(ix)
     llms(ix, kenshin, food)
     print('pages', sitemap(), '→', OUT)
 
