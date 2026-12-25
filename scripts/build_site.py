@@ -7,7 +7,7 @@
 **しないこと**: 医療の助言・診断、因果の主張（地域の差は相関まで）、保険者や自治体の良し悪しの判定。すべての数字に出典を付ける。
 使い方: /usr/bin/python3 scripts/build_site.py
 """
-import hashlib, html, json, pathlib, shutil, time, urllib.parse
+import hashlib, html, json, pathlib, re, shutil, time, urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / 'data' / 'health'
@@ -193,7 +193,21 @@ def foot():
 <a href="https://exbridge.jp/profile.html#ref=exb-about-health">株式会社エクスブリッジ</a>（EXBRIDGE, Inc.／法人番号 4180001056508）　愛知県名古屋市瑞穂区内浜町34-9 305　2004年4月設立　資本金1億250万円　代表取締役 小嶋 篤<br>© 株式会社エクスブリッジ</footer>{COPY_JS}</body></html>"""
 
 
+# 自社の PR の欄（全トラッカー共通・2026-12-25 ユーザー「他のトラッカーにも同じようにPRして」）。
+# 中身は kpayload/scripts/company-pr.ts から書き出した company_pr.html（手で直さない）。フッターの手前に入れる
+COMPANY_PR = (pathlib.Path(__file__).resolve().parent / 'company_pr.html')
+
+
+def company_pr(path):
+    if not COMPANY_PR.exists():
+        return ''
+    page = re.sub(r'[^A-Za-z0-9_-]+', '-', path or 'index').strip('-') or 'index'
+    return ('<div style="max-width:1080px;margin:24px auto 0;padding:0 16px;box-sizing:border-box">'
+            + COMPANY_PR.read_text(encoding='utf-8').replace('{REF}', 'health').replace('{PAGE}', page) + '</div>')
+
+
 def write(path, body):
+    body = body.replace('</main><footer>', '</main>' + company_pr(path) + '<footer>', 1)
     p = OUT / path / 'index.html' if path else OUT / 'index.html'
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(body, encoding='utf-8')
